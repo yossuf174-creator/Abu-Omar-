@@ -1,0 +1,370 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny baseline for any unmatched collection or path
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.userId is string &&
+               data.userId == request.auth.uid &&
+               data.displayName is string &&
+               data.displayName.size() >= 1 &&
+               data.displayName.size() <= 100 &&
+               (!('email' in data) || data.email is string) &&
+               (!('avatarUrl' in data) || data.avatarUrl is string) &&
+               (!('coverUrl' in data) || data.coverUrl is string) &&
+               (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000)) &&
+               (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 1000)) &&
+               (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time)) &&
+               data.createdAt is timestamp &&
+               data.createdAt <= request.time;
+      }
+
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       isValidUser(incoming());
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+                       isValidUser(incoming());
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+
+      match /friends/{friendId} {
+        function isValidFriend(data) {
+          return data.friendId is string &&
+                 data.displayName is string &&
+                 data.displayName.size() >= 1 &&
+                 data.displayName.size() <= 100 &&
+                 (!('avatarUrl' in data) || data.avatarUrl is string) &&
+                 (!('email' in data) || data.email is string) &&
+                 data.since is timestamp &&
+                 data.since <= request.time;
+        }
+
+        allow get, list: if isSignedIn() && (request.auth.uid == userId || request.auth.uid == friendId);
+        allow create, update: if isSignedIn() &&
+                                 (request.auth.uid == userId || request.auth.uid == friendId) &&
+                                 isValidFriend(incoming());
+        allow delete: if isSignedIn() && (request.auth.uid == userId || request.auth.uid == friendId);
+      }
+
+      match /notifications/{notificationId} {
+        function isValidNotification(data) {
+          return data.id is string &&
+                 data.recipientId is string &&
+                 data.recipientId == userId &&
+                 data.senderId is string &&
+                 data.senderId == request.auth.uid &&
+                 data.senderId != userId &&
+                 data.senderName is string &&
+                 data.senderName.size() >= 1 &&
+                 data.senderName.size() <= 100 &&
+                 (!('senderAvatarUrl' in data) || data.senderAvatarUrl is string) &&
+                 data.type in ['FRIEND_REQUEST', 'NEW_COMMENT', 'NEW_MESSAGE'] &&
+                 data.title is string &&
+                 data.title.size() >= 1 &&
+                 data.title.size() <= 150 &&
+                 data.body is string &&
+                 data.body.size() >= 1 &&
+                 data.body.size() <= 500 &&
+                 (!('targetId' in data) || data.targetId is string) &&
+                 data.isRead is bool &&
+                 data.createdAt is timestamp &&
+                 data.createdAt <= request.time;
+        }
+
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() &&
+                         incoming().isRead == false &&
+                         isValidNotification(incoming());
+        allow update: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['isRead']) &&
+                         incoming().isRead is bool;
+        allow delete: if isSignedIn() && request.auth.uid == userId;
+      }
+
+      match /saved_calculations/{calcId} {
+        function isValidSavedCalculation(data) {
+          return data.keys().hasOnly([
+                   'userId',
+                   'type',
+                   'title',
+                   'primaryValue',
+                   'summary',
+                   'note',
+                   'detailsText',
+                   'createdAt',
+                   'updatedAt'
+                 ]) &&
+                 data.userId is string &&
+                 data.userId == userId &&
+                 data.type in ['OHM_LAW', 'RESISTOR', 'POWER'] &&
+                 data.title is string &&
+                 data.title.size() >= 1 &&
+                 data.title.size() <= 120 &&
+                 data.primaryValue is string &&
+                 data.primaryValue.size() >= 1 &&
+                 data.primaryValue.size() <= 120 &&
+                 data.summary is string &&
+                 data.summary.size() >= 1 &&
+                 data.summary.size() <= 600 &&
+                 (!('note' in data) || (data.note is string && data.note.size() <= 500)) &&
+                 (!('detailsText' in data) || (data.detailsText is string && data.detailsText.size() <= 1500)) &&
+                 data.createdAt is timestamp &&
+                 data.createdAt <= request.time &&
+                 (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+        }
+
+        allow get, list, delete: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         isValidSavedCalculation(incoming());
+        allow update: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         incoming().userId == existing().userId &&
+                         incoming().type == existing().type &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'note', 'updatedAt']) &&
+                         isValidSavedCalculation(incoming());
+      }
+    }
+
+    match /friend_requests/{requestId} {
+      function isValidFriendRequest(data) {
+        return data.id is string &&
+               data.senderId is string &&
+               data.senderName is string &&
+               data.senderName.size() >= 1 &&
+               data.senderName.size() <= 100 &&
+               (!('senderAvatarUrl' in data) || data.senderAvatarUrl is string) &&
+               data.receiverId is string &&
+               data.receiverName is string &&
+               data.receiverName.size() >= 1 &&
+               data.receiverName.size() <= 100 &&
+               (!('receiverAvatarUrl' in data) || data.receiverAvatarUrl is string) &&
+               data.status in ['PENDING', 'ACCEPTED', 'REJECTED'] &&
+               data.createdAt is timestamp &&
+               data.createdAt <= request.time &&
+               (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+      }
+
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() &&
+                       incoming().senderId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       isValidFriendRequest(incoming());
+      allow update: if isSignedIn() &&
+                       (request.auth.uid == existing().receiverId || request.auth.uid == existing().senderId) &&
+                       incoming().senderId == existing().senderId &&
+                       incoming().receiverId == existing().receiverId &&
+                       (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+                       isValidFriendRequest(incoming());
+      allow delete: if isSignedIn() &&
+                       (request.auth.uid == existing().senderId || request.auth.uid == existing().receiverId);
+    }
+
+    match /posts/{postId} {
+      function isValidPost(data) {
+        return data.id is string &&
+               data.userId is string &&
+               data.authorName is string &&
+               data.authorName.size() >= 1 &&
+               data.authorName.size() <= 100 &&
+               (!('authorAvatarUrl' in data) || data.authorAvatarUrl is string) &&
+               data.content is string &&
+               data.content.size() >= 1 &&
+               data.content.size() <= 5000 &&
+               (!('imageUri' in data) || data.imageUri is string) &&
+               (!('hashtags' in data) || (data.hashtags is list && data.hashtags.size() <= 20)) &&
+               data.likesCount is int &&
+               data.likesCount >= 0 &&
+               data.commentsCount is int &&
+               data.commentsCount >= 0 &&
+               data.createdAt is timestamp &&
+               data.createdAt <= request.time &&
+               (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+      }
+
+      allow get, list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       isValidPost(incoming());
+
+      allow update: if isSignedIn() && (
+        (request.auth.uid == existing().userId &&
+         incoming().userId == existing().userId &&
+         incoming().createdAt == existing().createdAt &&
+         isValidPost(incoming()) &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['content', 'hashtags', 'imageUri', 'updatedAt'])) ||
+        (incoming().userId == existing().userId &&
+         incoming().createdAt == existing().createdAt &&
+         incoming().content == existing().content &&
+         isValidPost(incoming()) &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'updatedAt']))
+      );
+
+      allow delete: if isSignedIn() && request.auth.uid == existing().userId;
+
+      match /likes/{userId} {
+        function isValidLike(data) {
+          return data.userId is string &&
+                 data.userId == request.auth.uid &&
+                 data.createdAt is timestamp &&
+                 data.createdAt <= request.time;
+        }
+
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         isValidLike(incoming());
+        allow delete: if isSignedIn() && request.auth.uid == userId;
+      }
+
+      match /comments/{commentId} {
+        function isValidComment(data) {
+          return data.id is string &&
+                 data.postId is string &&
+                 data.userId is string &&
+                 data.userId == request.auth.uid &&
+                 data.authorName is string &&
+                 data.authorName.size() >= 1 &&
+                 data.authorName.size() <= 100 &&
+                 (!('authorAvatarUrl' in data) || data.authorAvatarUrl is string) &&
+                 data.content is string &&
+                 data.content.size() >= 1 &&
+                 data.content.size() <= 2000 &&
+                 data.createdAt is timestamp &&
+                 data.createdAt <= request.time;
+        }
+
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn() &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().postId == postId &&
+                         isValidComment(incoming());
+        allow update: if isSignedIn() &&
+                         request.auth.uid == existing().userId &&
+                         incoming().userId == existing().userId &&
+                         incoming().postId == existing().postId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidComment(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['content']);
+        allow delete: if isSignedIn() && (
+          request.auth.uid == existing().userId ||
+          request.auth.uid == get(/databases/$(database)/documents/posts/$(postId)).data.userId
+        );
+      }
+    }
+
+    match /conversations/{conversationId} {
+      function isValidConversation(data) {
+        return data.id is string &&
+               data.id == conversationId &&
+               data.participantIds is list &&
+               data.participantIds.size() == 2 &&
+               data.participantIds[0] is string &&
+               data.participantIds[1] is string &&
+               data.participantIds[0] != data.participantIds[1] &&
+               request.auth.uid in data.participantIds &&
+               data.participantNames is map &&
+               (!('participantAvatars' in data) || data.participantAvatars is map) &&
+               (!('unreadCounts' in data) || data.unreadCounts is map) &&
+               data.lastMessage is string &&
+               data.lastMessage.size() <= 500 &&
+               data.lastSenderId is string &&
+               data.createdAt is timestamp &&
+               data.createdAt <= request.time &&
+               (!('lastMessageAt' in data) || (data.lastMessageAt is timestamp && data.lastMessageAt <= request.time)) &&
+               (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time));
+      }
+
+      allow get: if isSignedIn() &&
+                    (resource == null || request.auth.uid in existing().participantIds);
+      allow list: if isSignedIn() &&
+                     request.auth.uid in existing().participantIds;
+      allow create: if isSignedIn() &&
+                       isValidConversation(incoming()) &&
+                       (incoming().lastSenderId == '' || incoming().lastSenderId == request.auth.uid);
+      allow update: if isSignedIn() &&
+                       request.auth.uid in existing().participantIds &&
+                       incoming().participantIds == existing().participantIds &&
+                       incoming().id == existing().id &&
+                       (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+                       (incoming().lastSenderId == existing().lastSenderId || incoming().lastSenderId == request.auth.uid) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'participantNames',
+                         'participantAvatars',
+                         'lastMessage',
+                         'lastSenderId',
+                         'lastMessageAt',
+                         'unreadCounts',
+                         'updatedAt'
+                       ]) &&
+                       isValidConversation(incoming());
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        function isValidChatMessage(data) {
+          return data.id is string &&
+                 data.id == messageId &&
+                 data.conversationId is string &&
+                 data.conversationId == conversationId &&
+                 data.senderId is string &&
+                 data.senderId == request.auth.uid &&
+                 data.senderName is string &&
+                 data.senderName.size() >= 1 &&
+                 data.senderName.size() <= 100 &&
+                 (!('senderAvatarUrl' in data) || data.senderAvatarUrl is string) &&
+                 data.recipientId is string &&
+                 data.recipientId != request.auth.uid &&
+                 data.participantIds is list &&
+                 data.participantIds.size() == 2 &&
+                 request.auth.uid in data.participantIds &&
+                 data.recipientId in data.participantIds &&
+                 data.content is string &&
+                 data.content.size() >= 1 &&
+                 data.content.size() <= 2000 &&
+                 data.isRead == false &&
+                 data.createdAt is timestamp &&
+                 data.createdAt <= request.time;
+        }
+
+        allow get, list: if isSignedIn() &&
+                           exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+                           request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+        allow create: if isSignedIn() &&
+                         request.auth.uid in getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds &&
+                         isValidChatMessage(incoming());
+        allow update: if isSignedIn() &&
+                         request.auth.uid in existing().participantIds &&
+                         existing().senderId != request.auth.uid &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['isRead']) &&
+                         incoming().isRead is bool;
+        allow delete: if false;
+      }
+    }
+  }
+}

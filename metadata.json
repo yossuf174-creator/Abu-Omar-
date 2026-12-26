@@ -1,0 +1,6 @@
+{
+  "name": "أدوات الكهرباء",
+  "description": "دليل وحاسبات شاملة لأدوات ومعدات الكهرباء، قانون أوم وهبوط الجهد، شفرة المقاومات، الرموز ومجتمع الفنيين ونظام الصداقة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

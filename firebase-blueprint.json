@@ -1,0 +1,236 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile document",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Auth UID of the user" },
+        "displayName": { "type": "string", "description": "Display name of the user" },
+        "email": { "type": "string", "description": "User email address" },
+        "avatarUrl": { "type": "string", "description": "Avatar photo URL or compact Base64 data URI" },
+        "coverUrl": { "type": "string", "description": "Cover photo URL or compact Base64 data URI" },
+        "bio": { "type": "string", "description": "User biography/about text" },
+        "fcmToken": { "type": "string", "description": "Firebase Cloud Messaging device registration token" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp via serverTimestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp" }
+      },
+      "required": ["userId", "displayName", "createdAt"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Social media post document",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique post ID" },
+        "userId": { "type": "string", "description": "Author UID" },
+        "authorName": { "type": "string", "description": "Display name of the author" },
+        "authorAvatarUrl": { "type": "string", "description": "Avatar photo URL of author" },
+        "content": { "type": "string", "description": "Post text content supporting rich text and hashtags" },
+        "imageUri": { "type": "string", "description": "Optional local or remote image URI" },
+        "hashtags": {
+          "type": "array",
+          "description": "List of hashtags extracted from content",
+          "items": { "type": "string" }
+        },
+        "likesCount": { "type": "integer", "description": "Total number of likes" },
+        "commentsCount": { "type": "integer", "description": "Total number of comments" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp via serverTimestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp" }
+      },
+      "required": ["id", "userId", "authorName", "content", "likesCount", "commentsCount", "createdAt"]
+    },
+    "Like": {
+      "title": "Like",
+      "description": "Like record tracking user engagement on a post",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID of the liking user" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of like action" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Comment on a post",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique comment ID" },
+        "postId": { "type": "string", "description": "ID of parent post" },
+        "userId": { "type": "string", "description": "Author UID of comment" },
+        "authorName": { "type": "string", "description": "Display name of comment author" },
+        "authorAvatarUrl": { "type": "string", "description": "Avatar photo URL of commenter" },
+        "content": { "type": "string", "description": "Comment text content" },
+        "replyToCommentId": { "type": "string", "description": "Optional parent comment ID" },
+        "replyToAuthorName": { "type": "string", "description": "Optional replied-to author name" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of comment creation" }
+      },
+      "required": ["id", "postId", "userId", "authorName", "content", "createdAt"]
+    },
+    "Friend": {
+      "title": "Friend",
+      "description": "Friend record representing a bilateral friendship",
+      "type": "object",
+      "properties": {
+        "friendId": { "type": "string", "description": "UID of the friend" },
+        "displayName": { "type": "string", "description": "Display name of the friend" },
+        "avatarUrl": { "type": "string", "description": "Avatar photo URL" },
+        "email": { "type": "string", "description": "Email of the friend" },
+        "since": { "type": "string", "format": "date-time", "description": "Timestamp when friendship was established" }
+      },
+      "required": ["friendId", "displayName", "since"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Friend request document between two users",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique request ID" },
+        "senderId": { "type": "string", "description": "UID of the user sending request" },
+        "senderName": { "type": "string", "description": "Display name of sender" },
+        "senderAvatarUrl": { "type": "string", "description": "Avatar URL of sender" },
+        "receiverId": { "type": "string", "description": "UID of the user receiving request" },
+        "receiverName": { "type": "string", "description": "Display name of receiver" },
+        "receiverAvatarUrl": { "type": "string", "description": "Avatar URL of receiver" },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "ACCEPTED", "REJECTED"],
+          "description": "Current status of the friend request"
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp via serverTimestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp" }
+      },
+      "required": ["id", "senderId", "senderName", "receiverId", "receiverName", "status", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Notification record for friend requests, post comments, and new chat messages",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique notification ID" },
+        "recipientId": { "type": "string", "description": "Recipient user UID" },
+        "senderId": { "type": "string", "description": "Sender user UID" },
+        "senderName": { "type": "string", "description": "Sender display name" },
+        "senderAvatarUrl": { "type": "string", "description": "Sender avatar URL" },
+        "type": {
+          "type": "string",
+          "enum": ["FRIEND_REQUEST", "NEW_COMMENT", "NEW_MESSAGE"],
+          "description": "Type of notification event"
+        },
+        "title": { "type": "string", "description": "Notification title" },
+        "body": { "type": "string", "description": "Notification message body" },
+        "targetId": { "type": "string", "description": "Related requestId, postId, or conversationId" },
+        "isRead": { "type": "boolean", "description": "Whether recipient has read this notification" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of notification event" }
+      },
+      "required": ["id", "recipientId", "senderId", "senderName", "type", "title", "body", "isRead", "createdAt"]
+    },
+    "ChatConversation": {
+      "title": "ChatConversation",
+      "description": "Direct 1-on-1 conversation metadata and unread counts",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Deterministic sorted UID conversation ID" },
+        "participantIds": {
+          "type": "array",
+          "description": "Exactly two participant UIDs",
+          "items": { "type": "string" }
+        },
+        "participantNames": { "type": "object", "description": "Map of UID to display name" },
+        "participantAvatars": { "type": "object", "description": "Map of UID to avatar URL" },
+        "lastMessage": { "type": "string", "description": "Latest message preview text" },
+        "lastSenderId": { "type": "string", "description": "UID of last message sender" },
+        "lastMessageAt": { "type": "string", "format": "date-time", "description": "Timestamp of last message" },
+        "unreadCounts": { "type": "object", "description": "Map of UID to unread message count" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Conversation creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp" }
+      },
+      "required": ["id", "participantIds", "participantNames", "lastMessage", "lastSenderId", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message stored inside a conversation messages subcollection",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique message ID" },
+        "conversationId": { "type": "string", "description": "Parent conversation ID" },
+        "senderId": { "type": "string", "description": "Sender UID" },
+        "senderName": { "type": "string", "description": "Sender display name" },
+        "senderAvatarUrl": { "type": "string", "description": "Sender avatar URL" },
+        "recipientId": { "type": "string", "description": "Recipient UID" },
+        "participantIds": {
+          "type": "array",
+          "description": "Participant UIDs",
+          "items": { "type": "string" }
+        },
+        "content": { "type": "string", "description": "Message text body (1-2000 chars)" },
+        "isRead": { "type": "boolean", "description": "Whether recipient has read this message" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of message creation" }
+      },
+      "required": ["id", "conversationId", "senderId", "senderName", "recipientId", "participantIds", "content", "isRead", "createdAt"]
+    },
+    "SavedCalculation": {
+      "title": "SavedCalculation",
+      "description": "Private user-saved electrical calculation result (Ohm's Law, Resistor Color Code, or Power/Units)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Auth UID" },
+        "type": {
+          "type": "string",
+          "enum": ["OHM_LAW", "RESISTOR", "POWER"],
+          "description": "Calculator source type"
+        },
+        "title": { "type": "string", "description": "Short calculation label (1-120 chars)" },
+        "primaryValue": { "type": "string", "description": "Primary highlighted result (1-120 chars)" },
+        "summary": { "type": "string", "description": "Concise result summary (1-600 chars)" },
+        "note": { "type": "string", "description": "Optional user note (<= 500 chars)" },
+        "detailsText": { "type": "string", "description": "Optional full breakdown or formulas (<= 1500 chars)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp" }
+      },
+      "required": ["userId", "type", "title", "primaryValue", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profile collection"
+    },
+    "/users/{userId}/friends/{friendId}": {
+      "schema": { "$ref": "#/entities/Friend" },
+      "description": "Friends subcollection of a user"
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Notifications subcollection for FCM and in-app alert delivery"
+    },
+    "/users/{userId}/saved_calculations/{calcId}": {
+      "schema": { "$ref": "#/entities/SavedCalculation" },
+      "description": "Strictly private per-user saved electrical calculations (favorites)"
+    },
+    "/friend_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Collection of friend requests between users"
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/Post" },
+      "description": "Public posts collection"
+    },
+    "/posts/{postId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/Like" },
+      "description": "Subcollection tracking per-user likes on a post"
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Subcollection of comments on a post"
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/ChatConversation" },
+      "description": "Direct 1-on-1 conversations collection"
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Chronological message history subcollection for a conversation"
+    }
+  }
+}
